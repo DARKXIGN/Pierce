@@ -261,7 +261,19 @@ The home network is a double NAT: the home router's WAN address is private (10.4
 `lab/run_real.py` repeats the lab's attempts between an agent behind a real NAT and one on a public host (OCI), whose stateful firewall lets in only answers to what it sent. It is run without port mapping (hole punching alone) and with it (`+portmap`, the agent's default).
 
 <!-- report:real:start -->
-Not measured yet.
+Success rate [Wilson 95% CI], n = 100 attempts per cell.
+
+| NAT A \ NAT B | public-host |
+|---|---|
+| home | 100% [96–100] |
+| home+portmap | 100% [96–100] |
+
+Time to connect, median / p95 in ms (successful attempts only).
+
+| NAT A \ NAT B | public-host |
+|---|---|
+| home | 1844 / 1849 |
+| home+portmap | 1862 / 1871 |
 <!-- report:real:end -->
 
 ## Build
