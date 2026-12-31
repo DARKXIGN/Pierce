@@ -14,7 +14,7 @@ Measured in the NAT lab on OCI (five NAT types, every 5×5 combination, 100 atte
 - **Nothing is left unconnected**: every attempt that fails direct is on a relay after 3 s (376 of 2500), and those that can go direct later upgrade from the relay (100% of them, median ≈ 5 s).
 - **Port mapping** (PCP, NAT-PMP, UPnP) and **IPv6** each make every combination direct in the lab (2300/2300 and 25/25 combinations).
 - **Data plane**: WireGuard (BoringTun) through the punched path, 420–680 Mbit/s iperf3 direct or over the UDP relay in the lab, and about 350 Mbit/s over the TCP/TLS relay fallback for networks that block UDP.
-- **Real network**: the home network (a double NAT) keeps an idle UDP mapping for 20–30 s, so the default keepalive is 10 s. Connection runs on real networks are not measured yet.
+- **Real network**: the home network (a double NAT) keeps an idle UDP mapping for 20–30 s, so the default keepalive is 10 s. From there to a public host on OCI, 200 of 200 attempts connected directly, 100 of them without port mapping, in about 1.8 s at a round trip of about 164 ms.
 
 ## Results
 
@@ -275,6 +275,12 @@ Time to connect, median / p95 in ms (successful attempts only).
 | home | 1844 / 1849 |
 | home+portmap | 1862 / 1871 |
 <!-- report:real:end -->
+
+`home` is the double NAT described above. It keeps the same public port for every destination (`tailscale netcheck`: `MappingVariesByDestIP: false`), so plain hole punching is enough. Port mapping adds nothing here: the router maps the port, but only on its own private WAN address, behind the upstream NAT.
+
+Connecting takes far longer than in the lab because the two ends are far apart: a TCP connect between them takes 164 ms, so 1.84 s is about 11 round trips. Setup is sequential: registering, measuring the relay, STUN, three RTT samples by the coordination server, the punch message and the probes each wait for the network.
+
+This is one home network against a host that is not behind a NAT itself, only behind a firewall. A phone hotspot and two real NATs against each other are not measured.
 
 ## Build
 
