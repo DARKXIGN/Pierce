@@ -256,7 +256,13 @@ How long a real home network or phone hotspot keeps an idle UDP mapping, measure
 
 The home network is a double NAT: the home router's WAN address is private (10.4.10.x) behind an upstream NAT, so the lifetime is that of whichever of the two drops the mapping first. It dropped an idle mapping after 20–30 s in all three runs, which brackets the 25 s keepalive the design started with, so the agent's default keepalive is half the lower bound, 10 s (`--keepalive-ms`). The phone hotspot is not measured: none was available.
 
-Real networks (home ↔ OCI, hotspot ↔ OCI, home ↔ hotspot) are not measured yet: they need a Linux machine behind the home router or hotspot.
+#### Connection attempts on a real network
+
+`lab/run_real.py` repeats the lab's attempts between an agent behind a real NAT and one on a public host (OCI), whose stateful firewall lets in only answers to what it sent. It is run without port mapping (hole punching alone) and with it (`+portmap`, the agent's default).
+
+<!-- report:real:start -->
+Not measured yet.
+<!-- report:real:end -->
 
 ## Build
 
@@ -372,6 +378,23 @@ python3 lab/report.py results/stage4_mapping_lifetime.csv --maplife --section ma
 ```
 
 Each run opens one socket per idle time (10 s to 15 min) and asks the server to answer after that long; the answers that still arrive show how long the router kept the mapping. A run takes about 15 minutes; keep the PC from sleeping and do not use the network heavily meanwhile (a router under pressure may drop mappings early).
+
+## Measuring on a real network
+
+One machine with a public IP (here OCI) and one Linux machine behind the NAT, both with Pierce built. Open TCP 50051 and 3491 and UDP 3478–3480 on the public host, but not the agents' own ports (20000–29999): getting through there is what is measured. Signaling is not encrypted yet, so close the ports again afterwards.
+
+```sh
+# on OCI. OCI console: VCN -> Security List -> Ingress rules for the same ports
+sudo iptables -I INPUT -p tcp -m multiport --dports 50051,3491 -j ACCEPT
+sudo iptables -I INPUT -p udp -m multiport --dports 3478,3479,3480 -j ACCEPT
+sudo python3 lab/run_real.py server --public-ip <OCI public IP>       # prints a token
+
+# on the machine behind the NAT (no root)
+python3 lab/run_real.py client --server <OCI public IP> --token <token> --network home
+python3 lab/report.py results/stage4_real.csv --section real --readme README.md
+```
+
+The client first checks signaling, STUN and the relay and says which port is missing if one does not answer. The server needs root because it puts the public IP on `lo` while it runs (cloud hosts do not have it on an interface). Switch off VPNs that change the route, such as one on the router. If both hosts share a VPN like Tailscale, the agents may connect through it; the script notices and stops.
 
 ## Documentation
 

@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_check  # noqa: E402
 import report  # noqa: E402
+import run_real  # noqa: E402
 
 
 class Wilson(unittest.TestCase):
@@ -169,6 +170,35 @@ class CiCheck(unittest.TestCase):
         ref = self.write(self.rows("symmetric-random", "symmetric-random", 0, 100))
         run = self.write(self.rows("symmetric-random", "symmetric-random", 0, 10, fail_path="none"))
         self.assertEqual(len(ci_check.check(ref, run)), 1)
+
+
+class RealNetwork(unittest.TestCase):
+    HOME, CLOUD = "8.8.4.4:41000", "8.8.8.8:25001"
+
+    def test_combine_follows_the_lab_rules(self):
+        direct = run_real.combine(f"1,60,5,direct,{self.CLOUD}", f"1,80,7,direct,{self.HOME}")
+        self.assertEqual(direct, {"success": 1, "time_to_connect_ms": 80, "probes_sent": 12,
+                                  "path": "direct"})
+        relay = "0,3071,160,relay,8.8.8.8:3480"
+        self.assertEqual(run_real.combine(relay, relay)["path"], "relay")
+        self.assertEqual(run_real.combine(relay, relay)["success"], 0)
+        # Only one side got through, or the sides ended on different paths: not connected.
+        for other in ("0,,150,none,", relay):
+            r = run_real.combine(f"1,60,5,direct,{self.CLOUD}", other)
+            self.assertEqual((r["success"], r["path"], r["time_to_connect_ms"]), (0, "none", ""))
+
+    def test_side_path_spots_a_shared_vpn(self):
+        ok_a, ok_b = f"1,60,5,direct,{self.CLOUD}", f"1,80,7,direct,{self.HOME}"
+        self.assertIsNone(run_real.side_path(ok_a, ok_b, "8.8.8.8"))
+        self.assertIsNone(run_real.side_path("0,,150,none,", "0,,150,none,", "8.8.8.8"))
+        self.assertIsNotNone(run_real.side_path("1,9,5,direct,100.64.0.2:25001", ok_b, "8.8.8.8"))
+        self.assertIsNotNone(run_real.side_path(ok_a, "1,9,5,direct,100.64.0.1:20001", "8.8.8.8"))
+
+    def test_table_columns_come_from_the_data(self):
+        cells = {("home", "public-host"): [9, 10, [], 1]}
+        text = report.table(cells, report.fmt_rate)
+        self.assertIn("| NAT A \\ NAT B | public-host |", text)
+        self.assertIn("| home | 90% [60–98] |", text)
 
 
 if __name__ == "__main__":

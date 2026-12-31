@@ -89,14 +89,18 @@ def load(paths: list[str], time_col: str, by: str | None = None):
 
 
 def table(cells, fmt) -> str:
-    lines = ["| NAT A \\ NAT B | " + " | ".join(NAT_TYPES) + " |",
-             "|---|" + "---|" * len(NAT_TYPES)]
+    # Columns: the lab's NAT types, or for real networks (run_real.py) the NAT B labels in the data.
+    cols = list(dict.fromkeys(k[1] for k in cells))
+    if any(b in NAT_TYPES for b in cols):
+        cols = NAT_TYPES
+    lines = ["| NAT A \\ NAT B | " + " | ".join(cols) + " |",
+             "|---|" + "---|" * len(cols)]
     # Rows: the NAT types that occur as NAT A, then any other NAT A labels in the data (e.g.
     # "full+portmap"), in the order they first appear.
     present = dict.fromkeys(k[0] for k in cells)
     rows = [a for a in NAT_TYPES if a in present] + [a for a in present if a not in NAT_TYPES]
     for a in rows:
-        row = [fmt(cells[(a, b)]) if (a, b) in cells else "—" for b in NAT_TYPES]
+        row = [fmt(cells[(a, b)]) if (a, b) in cells else "—" for b in cols]
         lines.append(f"| {a} | " + " | ".join(row) + " |")
     return "\n".join(lines)
 
